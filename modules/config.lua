@@ -534,6 +534,43 @@ function config.isWhitelistNoTriggerPeers(toonName)
     return charCfg and charCfg.whitelistNoTriggerPeers == true
 end
 
+-- Per-character startup mode override ("auto", "background", "main")
+-- If unset/nil or "auto", falls back to automatic peerLootOrder detection.
+function config.setStartupMode(toonName, mode)
+    local charCfg
+    charCfg, toonName = ensureCharacterConfig(toonName)
+
+    local normalized = tostring(mode or "auto"):lower()
+    if normalized ~= "auto" and normalized ~= "background" and normalized ~= "main" then
+        return false, "Invalid startup mode. Valid modes: auto, background, main"
+    end
+
+    if normalized == "auto" then
+        charCfg.startupMode = nil
+    else
+        charCfg.startupMode = normalized
+    end
+    config.save()
+    return normalized
+end
+
+function config.getStartupMode(toonName)
+    if not toonName or toonName == "" or toonName == "Local" then
+        toonName = mq.TLO.Me.Name() or "unknown"
+    end
+    local serverConfig = configData.servers[sanitizedServerName] or {}
+    local chars = serverConfig.characters or {}
+    local charCfg = chars[toonName]
+    local mode = charCfg and charCfg.startupMode
+    if mode then
+        mode = tostring(mode):lower()
+        if mode == "background" or mode == "main" then
+            return mode
+        end
+    end
+    return "auto"
+end
+
 -- Default action for new items (per character)
 function config.setDefaultNewItemAction(toonName, action)
     local charCfg

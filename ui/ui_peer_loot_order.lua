@@ -110,10 +110,11 @@ function uiPeerLootOrder.draw(lootUI, config, util)
         end
 
         -- Create a table for the peer order
-        if ImGui.BeginTable("PeerOrderTable", 4, ImGuiTableFlags.Borders + ImGuiTableFlags.RowBg) then
+        if ImGui.BeginTable("PeerOrderTable", 5, ImGuiTableFlags.Borders + ImGuiTableFlags.RowBg) then
             ImGui.TableSetupColumn("Order", ImGuiTableColumnFlags.WidthFixed, 50)
             ImGui.TableSetupColumn("Peer Name", ImGuiTableColumnFlags.WidthStretch)
             ImGui.TableSetupColumn("Status", ImGuiTableColumnFlags.WidthFixed, 80)
+            ImGui.TableSetupColumn("Startup Mode", ImGuiTableColumnFlags.WidthFixed, 110)
             ImGui.TableSetupColumn("Actions", ImGuiTableColumnFlags.WidthFixed, 150)
             ImGui.TableHeadersRow()
 
@@ -128,7 +129,16 @@ function uiPeerLootOrder.draw(lootUI, config, util)
                 ImGui.Text("")
                 ImGui.TableNextColumn()
                 ImGui.Text("")
+                ImGui.TableNextColumn()
+                ImGui.Text("")
             else
+                local startupModeLabels = {
+                    auto = "Auto",
+                    background = "Background",
+                    main = "Main",
+                }
+                local startupModeOptions = { "auto", "background", "main" }
+
                 -- Display the ordered peers
                 for i, peer in ipairs(lootUI.peerOrderList) do
                     ImGui.TableNextRow()
@@ -149,7 +159,28 @@ function uiPeerLootOrder.draw(lootUI, config, util)
                         ImGui.TextColored(0.7, 0.7, 0.7, 1, "Offline")
                     end
 
-                    -- Column 4: Move up/down/remove buttons with icons
+                    -- Column 4: Per-character startup mode override
+                    ImGui.TableNextColumn()
+                    local currentStartupMode = (config.getStartupMode and config.getStartupMode(peer)) or "auto"
+                    local currentLabel = startupModeLabels[currentStartupMode] or "Auto"
+                    ImGui.SetNextItemWidth(-1)
+                    if ImGui.BeginCombo("##StartupMode_" .. peer, currentLabel) then
+                        for _, opt in ipairs(startupModeOptions) do
+                            local isSelected = (currentStartupMode == opt)
+                            if ImGui.Selectable(startupModeLabels[opt], isSelected) and config.setStartupMode then
+                                config.setStartupMode(peer, opt)
+                            end
+                            if isSelected then
+                                ImGui.SetItemDefaultFocus()
+                            end
+                        end
+                        ImGui.EndCombo()
+                    end
+                    if ImGui.IsItemHovered() then
+                        ImGui.SetTooltip("Auto: follow peer order detection.\nBackground: always start in background regardless of connected peers.\nMain: always start as main.")
+                    end
+
+                    -- Column 5: Move up/down/remove buttons with icons
                     ImGui.TableNextColumn()
                     if i > 1 then
                         if ImGui.Button(uiUtils.UI_ICONS.UP_ARROW .. "##" .. i) then

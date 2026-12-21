@@ -21,15 +21,38 @@ modeHandler.state = {
 -- Determine if current character should be RGMain based on peer order
 function modeHandler.shouldBeRGMain()
     local currentToon = mq.TLO.Me.Name()
-    
-    -- Use legacy peer discovery during startup check, as actor heartbeats may not have propagated yet
-    -- After startup, the regular getConnectedPeers() will use actor-based discovery
-    local connectedPeers = util.getConnectedPeersLegacy()
-    if #connectedPeers == 0 then
-        -- Fallback to actor-based if legacy returns nothing
-        connectedPeers = util.getConnectedPeers()
+
+    -- Per-character startup mode override takes precedence over peer detection
+    if config.getStartupMode then
+        local startupMode = config.getStartupMode(currentToon)
+        if startupMode == "background" then
+            logging.log(string.format("Character '%s' has startupMode='background' - forcing Background", tostring(currentToon)))
+            return false
+        elseif startupMode == "main" then
+            logging.log(string.format("Character '%s' has startupMode='main' - forcing RGMain", tostring(currentToon)))
+            return true
+        end
     end
-    
+
+    -- Combine legacy peer discovery and actor-based discovery so mismatched DanNet
+    -- peer strings don't prevent actor presence heartbeats from being checked.
+    local connectedPeers = {}
+    local seenPeers = {}
+    local function addPeers(list)
+        if type(list) ~= "table" then return end
+        for _, p in ipairs(list) do
+            if p and p ~= "" then
+                local key = p:lower()
+                if not seenPeers[key] then
+                    seenPeers[key] = true
+                    table.insert(connectedPeers, p)
+                end
+            end
+        end
+    end
+    addPeers(util.getConnectedPeersLegacy())
+    addPeers(util.getConnectedPeers())
+
     if not config.peerLootOrder or #config.peerLootOrder == 0 then
         logging.log("No peer loot order configured - defaulting to RGMain")
         return true
