@@ -127,9 +127,14 @@ function modeHandler.refreshModeBasedOnPeers()
     local currentToon = mq.TLO.Me.Name()
     local connectedPeers = util.getConnectedPeers()
     
-    -- Only auto-adjust if we're in main or background mode (not RG modes)
+    -- Only auto-adjust if we're in main mode (not RG modes or background).
+    -- Never auto-promote a character in background mode to main when peer status changes.
     local currentMode = runMode
-    if currentMode ~= "main" and currentMode ~= "background" then
+    if currentMode == "background" then
+        logging.debug(string.format("[ModeHandler] Skipping peer-based mode refresh for '%s' (mode is background - will not auto-promote)", tostring(currentToon)))
+        return false
+    end
+    if currentMode ~= "main" then
         return false
     end
     
@@ -137,10 +142,7 @@ function modeHandler.refreshModeBasedOnPeers()
     local needsModeChange = false
     local newMode = currentMode
     
-    if shouldBeMain and currentMode ~= "main" then
-        newMode = "main"
-        needsModeChange = true
-    elseif not shouldBeMain and currentMode ~= "background" then
+    if not shouldBeMain and currentMode ~= "background" then
         newMode = "background"
         needsModeChange = true
     end
