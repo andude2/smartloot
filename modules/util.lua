@@ -56,6 +56,8 @@ function util.getConnectedPeersViaActor()
 end
 
 -- Legacy peer discovery via DanNet/EQBC/E3 (kept for backward compatibility)
+local warnedDanNetUnavailable = false
+
 function util.getConnectedPeersLegacy()
     local peers = {}
 
@@ -63,18 +65,27 @@ function util.getConnectedPeersLegacy()
     local lootType = (config.lootCommandType or ""):lower()
 
     if lootType == "dannet" then
-        -- Use DanNet to get connected peers
-        local peersStr = mq.TLO.DanNet.Peers()
-        if peersStr then
-            -- DanNet.Peers() returns a pipe-separated list of peers
-            for peer in string.gmatch(peersStr, "([^|]+)") do
-                -- Trim whitespace and add to list
-                peer = peer:match("^%s*(.-)%s*$")
-                if peer and peer ~= "" then
-                    peer = normalizePeerName(peer)
-                    table.insert(peers, peer)
+        -- Guard DanNet TLO access so setups without MQ2DanNet don't crash on startup
+        if util.isDanNetAvailable() and mq.TLO.DanNet and mq.TLO.DanNet.Peers then
+            local peersStr = mq.TLO.DanNet.Peers()
+            if peersStr then
+                -- DanNet.Peers() returns a pipe-separated list of peers
+                for peer in string.gmatch(peersStr, "([^|]+)") do
+                    -- Trim whitespace and add to list
+                    peer = peer:match("^%s*(.-)%s*$")
+                    if peer and peer ~= "" then
+                        peer = normalizePeerName(peer)
+                        table.insert(peers, peer)
+                    end
                 end
             end
+        elseif not warnedDanNetUnavailable then
+            warnedDanNetUnavailable = true
+            util.printSmartLoot(
+                "Warning: lootCommandType is set to 'dannet', but MQ2DanNet is not loaded. " ..
+                "Set lootCommandType in smartloot_config.json or run /sl_lootcommand <dannet|e3|bc> to match your setup.",
+                "warning"
+            )
         end
     elseif lootType == "e3" and mq2monoLoaded then
         -- Use MQ2Mono to get connected E3 peers

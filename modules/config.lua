@@ -305,7 +305,8 @@ function config.load()
             end
         end
     else
-        -- No config file exists, initialize with defaults
+        -- No config file exists, initialize with defaults and persist immediately
+        -- so users always have a config file available on first run.
         configData.servers[sanitizedServerName] = {
             peerLootOrder = {},
             characters = {}
@@ -316,6 +317,7 @@ function config.load()
         configData.global.dannetBroadcastChannel = config.dannetBroadcastChannel
         -- Initialize floating button settings
         configData.global.floatingButton = config.floatingButton
+        config.save()
     end
 end
 
